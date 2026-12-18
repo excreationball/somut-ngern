@@ -1147,7 +1147,7 @@ function openStateDB(){return new Promise((resolve,reject)=>{if(!('indexedDB' in
 async function writeIDBBackup(snapshot){try{let db=await openStateDB();await new Promise((res,rej)=>{let tx=db.transaction(IDB_STORE,'readwrite');tx.objectStore(IDB_STORE).put(snapshot,IDB_KEY);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close();return true}catch(e){console.warn('IndexedDB backup failed:',e);return false}}
 async function readIDBBackup(){try{let db=await openStateDB();let val=await new Promise((res,rej)=>{let tx=db.transaction(IDB_STORE,'readonly');let rq=tx.objectStore(IDB_STORE).get(IDB_KEY);rq.onsuccess=()=>res(rq.result||null);rq.onerror=()=>rej(rq.error)});db.close();return val}catch{return null}}
 function buildSnapshot(){return {data,categoryColors,hiddenEntryNames,categoryNames,summarySelectedCategories:typeof summarySelectedCategories!=='undefined'?summarySelectedCategories:[],netIncomeCategories:typeof netIncomeCategories!=='undefined'?netIncomeCategories:['รายได้','ทริปรวม','เดินทาง'],movementGrouping:typeof movementGrouping!=='undefined'?movementGrouping:'day',categoryDisplayMode:typeof categoryDisplayMode!=='undefined'?categoryDisplayMode:'old',savingsPercent:typeof savingsPercent!=='undefined'?savingsPercent:10,metricVisibility:typeof metricVisibility!=='undefined'?metricVisibility:null,appSettings:typeof appSettings!=='undefined'?appSettings:null,savedAt:new Date().toISOString()}}
-function save(showFeedback=false){let snap=buildSnapshot(),ok=true;ok=safeSet(KEY,JSON.stringify(data))&&ok;ok=safeSet(KEY+'-colors',JSON.stringify(categoryColors))&&ok;ok=safeSet(KEY+'-hidden-names',JSON.stringify(hiddenEntryNames))&&ok;ok=safeSet(KEY+'-categories',JSON.stringify(categoryNames))&&ok;if(typeof summarySelectedCategories!=='undefined')safeSet(KEY+'-summary-categories',JSON.stringify(summarySelectedCategories));if(typeof netIncomeCategories!=='undefined')safeSet(KEY+'-net-income-categories',JSON.stringify(netIncomeCategories));if(typeof movementGrouping!=='undefined')safeSet('somut-ngern-movement-grouping',movementGrouping);if(typeof categoryDisplayMode!=='undefined')safeSet('somut-ngern-category-display-v1',categoryDisplayMode);if(typeof savingsPercent!=='undefined')safeSet('somut-ngern-savings-percent',String(savingsPercent));if(typeof metricVisibility!=='undefined'&&metricVisibility)safeSet(METRIC_PREF_KEY,JSON.stringify(metricVisibility));if(ok)safeSet(SAVE_META_KEY,snap.savedAt);writeIDBBackup(snap);updateSaveStatus(ok,snap.savedAt);if(showFeedback){let btn=document.getElementById('saveAllBtn');if(ok){let tm=formatSaveTime(snap.savedAt);toast(`บันทึกข้อมูลแล้ว ${data.length} รายการ${tm?' ('+tm+')':''}`);if(btn){btn.classList.add('saved');btn.textContent='บันทึกแล้ว ✓';setTimeout(()=>{btn.classList.remove('saved');btn.textContent='บันทึก'},1800)}}else{toast('เบราว์เซอร์บล็อกการบันทึก แนะนำให้กด “ส่งออก” CSV แทน')}}return ok}
+function save(showFeedback=false){let _k=getLiveStorageKey(),snap=buildSnapshot(),ok=true;ok=safeSet(_k,JSON.stringify(data))&&ok;ok=safeSet(_k+'-colors',JSON.stringify(categoryColors))&&ok;ok=safeSet(_k+'-hidden-names',JSON.stringify(hiddenEntryNames))&&ok;ok=safeSet(_k+'-categories',JSON.stringify(categoryNames))&&ok;if(typeof summarySelectedCategories!=='undefined')safeSet(KEY+'-summary-categories',JSON.stringify(summarySelectedCategories));if(typeof netIncomeCategories!=='undefined')safeSet(KEY+'-net-income-categories',JSON.stringify(netIncomeCategories));if(typeof movementGrouping!=='undefined')safeSet('somut-ngern-movement-grouping',movementGrouping);if(typeof categoryDisplayMode!=='undefined')safeSet('somut-ngern-category-display-v1',categoryDisplayMode);if(typeof savingsPercent!=='undefined')safeSet('somut-ngern-savings-percent',String(savingsPercent));if(typeof metricVisibility!=='undefined'&&metricVisibility)safeSet(METRIC_PREF_KEY,JSON.stringify(metricVisibility));if(ok)safeSet(SAVE_META_KEY,snap.savedAt);writeIDBBackup(snap);updateSaveStatus(ok,snap.savedAt);if(showFeedback){let btn=document.getElementById('saveAllBtn');if(ok){let tm=formatSaveTime(snap.savedAt);toast(`บันทึกข้อมูลแล้ว ${data.length} รายการ${tm?' ('+tm+')':''}`);if(btn){btn.classList.add('saved');btn.textContent='บันทึกแล้ว ✓';setTimeout(()=>{btn.classList.remove('saved');btn.textContent='บันทึก'},1800)}}else{toast('เบราว์เซอร์บล็อกการบันทึก แนะนำให้กด “ส่งออก” CSV แทน')}}return ok}
 async function restoreFromIDBIfNeeded(){if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}if(data.length>0){updateSaveStatus(true,safeGet(SAVE_META_KEY,''));return}let snap=await readIDBBackup();if(snap&&Array.isArray(snap.data)&&snap.data.length>0){data=snap.data;if(snap.categoryColors)categoryColors=snap.categoryColors;if(Array.isArray(snap.hiddenEntryNames))hiddenEntryNames=snap.hiddenEntryNames;if(Array.isArray(snap.categoryNames))categoryNames=snap.categoryNames;if(Array.isArray(snap.summarySelectedCategories))summarySelectedCategories=snap.summarySelectedCategories;if(Array.isArray(snap.netIncomeCategories))netIncomeCategories=snap.netIncomeCategories;if(snap.movementGrouping)movementGrouping=snap.movementGrouping;if(snap.categoryDisplayMode)categoryDisplayMode=snap.categoryDisplayMode;if(typeof snap.savingsPercent==='number')savingsPercent=snap.savingsPercent;save(false);renderMonths();toast(`กู้คืนข้อมูลล่าสุดแล้ว ${data.length} รายการ`)}else{updateSaveStatus(true,safeGet(SAVE_META_KEY,''))}}function colorFor(name){if(!categoryColors[name]){let h=0;for(let c of name)h=(h*31+c.charCodeAt(0))|0;categoryColors[name]=palette[Math.abs(h)%palette.length]}return categoryColors[name]}function money(n){return '฿'+Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}function parseDate(s){if(!s)return '';let m=String(s).trim().match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);if(m){let y=+m[3];if(y>2400)y-=543;return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}let d=new Date(s);return isNaN(d)?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}function csvRows(text){let out=[],row=[],cell='',q=false;for(let i=0;i<text.length;i++){let c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){cell+='"';i++}else if(c==='"')q=false;else cell+=c}else if(c==='"')q=true;else if(c===','){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(c!=='\r')cell+=c}if(cell||row.length){row.push(cell);out.push(row)}return out}
 function headerKey(s){return String(s||'').replace(/^\uFEFF/,'').replace(/\s/g,'').replace(/[–—-]/g,'')}
 function sumByCategory(rows,category,type){return rows.filter(x=>x.type===type&&x.category===category).reduce((a,x)=>a+x.amount,0)}function travelAdjustedIncome(rows){return sumByCategory(rows,'รายได้','income')+sumByCategory(rows,'ทริปรวม','income')-sumByCategory(rows,'เดินทาง','expense')}function periodDayCount(rows,month='all'){if(month!=='all'){let y=+month.slice(0,4),m=+month.slice(5);return new Date(y,m,0).getDate()}let keys=rows.map(x=>x.date.slice(0,7)).filter(Boolean).sort();if(!keys.length)return 0;let [y,m]=keys[0].split('-').map(Number),[ey,em]=keys[keys.length-1].split('-').map(Number),days=0;while(y<ey||y===ey&&m<=em){days+=new Date(y,m,0).getDate();if(++m===13){m=1;y++}}return days}function renderMonths(){let sel=document.querySelector('#monthSelect'),current=sel.value,keys=[...new Set(data.map(x=>x.date.slice(0,7)).filter(Boolean))].sort().reverse(),now=new Date(),thisM=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;if(!keys.includes(thisM))keys.unshift(thisM);sel.innerHTML='<option value="all">ทุกเดือน</option>'+keys.map(k=>`<option value="${k}">${months[+k.slice(5)-1]} ${displayYear(+k.slice(0,4))}</option>`).join('');sel.value=keys.includes(current)?current:thisM;render()}function render(){
@@ -1273,22 +1273,35 @@ function loadPickerLibraries(){if(pickerLibrariesPromise)return pickerLibrariesP
 const DRIVE_OAUTH_CLIENT_ID='47835731539-jl9qs16h88ih2au7c2ucd743tg0afh8k.apps.googleusercontent.com',DRIVE_PICKER_API_KEY='AIzaSyDdFShHdDYxq5na9AvIuBdBnWy3fzEf-Kk',DRIVE_CLOUD_PROJECT_NUMBER='47835731539';let driveAccessToken='';
 
 
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218c',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218d',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
 initMetricControls();
 initMetricPreviews();initDateCalendar();initMovementGrouping();initSavingsCard();initNetIncomeCategoryPicker();
 initCategoryViewToggle();initCategoryMultiFilter();initSummaryCategoryPicker();
 
-function getSyncFileName(){
-  const pid=(typeof ACTIVE_PROFILE_ID!=='undefined'&&ACTIVE_PROFILE_ID)?ACTIVE_PROFILE_ID:'default';
+function getLiveProfileId(){
+  return (window.__currentProfileId)||(typeof ACTIVE_PROFILE_ID!=='undefined'&&ACTIVE_PROFILE_ID?ACTIVE_PROFILE_ID:'default');
+}
+function getLiveStorageKey(){
+  const pid=getLiveProfileId();
+  return (typeof getProfileStorageKey==='function')?getProfileStorageKey(pid):KEY;
+}
+function getLiveDeletedIdsKey(){
+  return getLiveStorageKey()+'-deleted-ids-v1';
+}
+function getSyncFileName(forPid){
+  const pid=forPid||getLiveProfileId();
   return pid==='default'?'somut-ngern-sync.json':('somut-ngern-sync-'+pid+'.json');
 }
+const syncDriveFileIdMap={};
+function getCurrentDriveFileId(pid){return syncDriveFileIdMap[pid||getLiveProfileId()]||'';}
+function setCurrentDriveFileId(id,pid){syncDriveFileIdMap[pid||getLiveProfileId()]=id||'';syncDriveFileId=id||'';}
 const DELETED_IDS_KEY=KEY+'-deleted-ids-v1';
 const AUTO_SYNC_PREF_KEY=KEY+'-auto-sync-drive';
 let syncDriveFileId='',autoSyncDrive=safeGet(AUTO_SYNC_PREF_KEY,'1')==='1';
 let _syncInFlight=false,_syncDebounceTimer=null,_lastAutoSyncAt=0;
 
-function loadDeletedMap(){try{const o=JSON.parse(safeGet(DELETED_IDS_KEY,'{}'));return (o&&typeof o==='object')?o:{}}catch{return {}}}
-function saveDeletedMap(m){try{const keys=Object.keys(m);if(keys.length>1500){keys.sort((a,b)=>(Date.parse(m[a])||0)-(Date.parse(m[b])||0)).slice(0,keys.length-1500).forEach(k=>delete m[k])}safeSet(DELETED_IDS_KEY,JSON.stringify(m))}catch{}}
+function loadDeletedMap(){try{const o=JSON.parse(safeGet(getLiveDeletedIdsKey(),'{}'));return (o&&typeof o==='object')?o:{}}catch{return {}}}
+function saveDeletedMap(m){try{const keys=Object.keys(m);if(keys.length>1500){keys.sort((a,b)=>(Date.parse(m[a])||0)-(Date.parse(m[b])||0)).slice(0,keys.length-1500).forEach(k=>delete m[k])}safeSet(getLiveDeletedIdsKey(),JSON.stringify(m))}catch{}}
 function recordDeletedId(id){if(!id)return;const m=loadDeletedMap();m[String(id)]=new Date().toISOString();saveDeletedMap(m)}
 function itemKey(x){if(x&&x.id)return 'id:'+String(x.id);return `fp:${x?.date||''}|${x?.type||''}|${x?.amount||0}|${(x?.name||'').trim()}|${(x?.category||'').trim()}|${(x?.channel||'').trim()}`}
 function itemTime(x){const t=Date.parse(x?.updatedAt||x?.modifiedAt||x?.createdAt||'');return Number.isFinite(t)?t:0}
@@ -1348,7 +1361,7 @@ function buildSnapshotWithMeta(){
   const snap=buildSnapshot();
   snap.deletedIds=loadDeletedMap();
   snap.savedAt=new Date().toISOString();
-  snap.profileId=(typeof ACTIVE_PROFILE_ID!=='undefined'?ACTIVE_PROFILE_ID:'default');
+  snap.profileId=getLiveProfileId();
   return snap;
 }
 
@@ -1403,8 +1416,8 @@ function ensureDriveAuth(onReady){
   else{updateSyncModalStatus('กำลังโหลดไลบรารี Google…');loadPickerLibraries().then(startAuth).catch(err=>{updateSyncModalStatus('โหลด Google ไม่สำเร็จ');toast(err.message||'โหลด Google ไม่สำเร็จ')})}
 }
 
-async function findSyncDriveFile(){
-  const fName=getSyncFileName();
+async function findSyncDriveFile(forPid){
+  const fName=getSyncFileName(forPid);
   let q=encodeURIComponent(`name='${fName}' and trashed=false`);
   let res=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5`,{headers:{Authorization:'Bearer '+driveAccessToken}});
   if(!res.ok)throw new Error('Google Drive ตอบกลับ '+res.status);
@@ -1412,8 +1425,8 @@ async function findSyncDriveFile(){
   return json.files&&json.files[0]?json.files[0]:null;
 }
 
-async function uploadSnapshotRaw(snap,existingId){
-  const fName=getSyncFileName();
+async function uploadSnapshotRaw(snap,existingId,forPid){
+  const fName=getSyncFileName(forPid);
   const payload=JSON.stringify(snap);
   if(existingId){
     let res=await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingId)}?uploadType=media`,{method:'PATCH',headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'application/json; charset=utf-8'},body:payload});
@@ -1431,10 +1444,11 @@ async function uploadSnapshotRaw(snap,existingId){
 async function pushToDrive(silent=false){
   if(!driveAccessToken){if(!silent)ensureDriveAuth(()=>pushToDrive(false));return false}
   if(_syncInFlight)return false;
+  const _pid=getLiveProfileId();
   _syncInFlight=true;
   try{
     if(!silent)updateSyncModalStatus('กำลังตรวจสอบข้อมูลบน Drive ก่อนบันทึก…');
-    const file=await findSyncDriveFile();
+    const file=await findSyncDriveFile(_pid);
     // SAFETY LOCK: Never overwrite non-empty Drive file with empty local array!
     if(file&&data.length===0){
       let res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,{headers:{Authorization:'Bearer '+driveAccessToken}});
@@ -1444,14 +1458,14 @@ async function pushToDrive(silent=false){
           const delMap=loadDeletedMap();
           if(Object.keys(delMap).length>0){
             const merged=mergeSnapshots(buildSnapshotWithMeta(),remote);
-            syncDriveFileId=await uploadSnapshotRaw(merged,file.id);
+            setCurrentDriveFileId(await uploadSnapshotRaw(merged,file.id,_pid),_pid);
             applySnapshot(merged);
             safeSet(SAVE_META_KEY,merged.savedAt);
             updateSyncModalStatus(`ซิงก์รายการลบแล้ว (เหลือ ${merged.data.length} รายการ)`);
             if(!silent)toast(`อัปเดตการลบขึ้น Google Drive แล้ว (เหลือ ${merged.data.length} รายการ)`);
             return true;
           }
-          syncDriveFileId=file.id;
+          setCurrentDriveFileId(file.id,typeof _pid!=='undefined'?_pid:getLiveProfileId());
           applySnapshot(remote);
           safeSet(SAVE_META_KEY,remote.savedAt||file.modifiedTime||new Date().toISOString());
           updateSyncModalStatus(`ป้องกันทับข้อมูลว่าง: ดึง ${remote.data.length} รายการจาก Drive แทน`);
@@ -1461,7 +1475,7 @@ async function pushToDrive(silent=false){
       }
     }
     const snap=buildSnapshotWithMeta();
-    syncDriveFileId=await uploadSnapshotRaw(snap,file?file.id:syncDriveFileId);
+    setCurrentDriveFileId(await uploadSnapshotRaw(snap,file?file.id:getCurrentDriveFileId(_pid),_pid),_pid);
     safeSet(SAVE_META_KEY,snap.savedAt);
     const tm=formatSaveTime(snap.savedAt);
     updateSaveStatus(true,snap.savedAt,`ซิงก์ขึ้น Drive แล้ว ${data.length} รายการ${tm?' · '+tm:''}`);
@@ -1480,12 +1494,13 @@ async function pushToDrive(silent=false){
 async function pullFromDrive(skipConfirm=false){
   if(!driveAccessToken){ensureDriveAuth(()=>pullFromDrive(skipConfirm));return false}
   if(_syncInFlight)return false;
+  const _pid=getLiveProfileId();
   _syncInFlight=true;
   try{
     updateSyncModalStatus('กำลังค้นหาไฟล์ซิงก์บน Drive…');
-    let file=await findSyncDriveFile();
+    let file=await findSyncDriveFile(_pid);
     if(!file){updateSyncModalStatus('ยังไม่พบไฟล์ซิงก์บน Drive');toast('ยังไม่พบไฟล์ซิงก์บน Drive');return false}
-    syncDriveFileId=file.id;
+    setCurrentDriveFileId(file.id,typeof _pid!=='undefined'?_pid:getLiveProfileId());
     let res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,{headers:{Authorization:'Bearer '+driveAccessToken}});
     if(!res.ok)throw new Error('ดาวน์โหลดไฟล์ไม่สำเร็จ ('+res.status+')');
     let snap=await res.json();
@@ -1514,33 +1529,35 @@ async function pullFromDrive(skipConfirm=false){
 async function smartSyncDrive(silent=false){
   if(!driveAccessToken){if(!silent)ensureDriveAuth(()=>smartSyncDrive(false));return false}
   if(_syncInFlight)return false;
+  const _pid=getLiveProfileId();
   _syncInFlight=true;
   _lastAutoSyncAt=Date.now();
   try{
     if(!silent)updateSyncModalStatus('กำลังรวมข้อมูล 2 ทางระหว่างเครื่องกับ Drive…');
     const localSnap=buildSnapshotWithMeta();
-    const file=await findSyncDriveFile();
+    const file=await findSyncDriveFile(_pid);
     if(!file){
       if(localSnap.data.length===0){
         updateSyncModalStatus('ทั้งเครื่องและ Drive ยังไม่มีรายการ');
         if(!silent)toast('ยังไม่มีข้อมูลให้ซิงก์');
         return false;
       }
-      syncDriveFileId=await uploadSnapshotRaw(localSnap,'');
+      setCurrentDriveFileId(await uploadSnapshotRaw(localSnap,'',_pid),_pid);
       safeSet(SAVE_META_KEY,localSnap.savedAt);
       updateSyncModalStatus(`สร้างไฟล์ซิงก์ใหม่แล้ว (${localSnap.data.length} รายการ)`);
       if(!silent)toast(`อัปโหลดขึ้น Drive ครั้งแรก ${localSnap.data.length} รายการแล้ว`);
       return true;
     }
-    syncDriveFileId=file.id;
+    setCurrentDriveFileId(file.id,typeof _pid!=='undefined'?_pid:getLiveProfileId());
     let res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,{headers:{Authorization:'Bearer '+driveAccessToken}});
     if(!res.ok)throw new Error('อ่านไฟล์บน Drive ไม่สำเร็จ ('+res.status+')');
     let remoteSnap=await res.json();
     const merged=mergeSnapshots(localSnap,remoteSnap);
     const beforeLocal=localSnap.data.length, beforeRemote=(Array.isArray(remoteSnap?.data)?remoteSnap.data.length:0);
     const afterCount=merged.data.length;
+    if(getLiveProfileId()!==_pid)return false;
     applySnapshot(merged);
-    await uploadSnapshotRaw(merged,file.id);
+    setCurrentDriveFileId(await uploadSnapshotRaw(merged,file.id,_pid),_pid);
     safeSet(SAVE_META_KEY,merged.savedAt);
     const tm=formatSaveTime(merged.savedAt);
     updateSaveStatus(true,merged.savedAt,`ซิงก์รวมล่าสุด ${afterCount} รายการ${tm?' · '+tm:''}`);
@@ -2342,6 +2359,7 @@ restoreFromIDBIfNeeded();
   // In-memory fallback cache so switching works even if localStorage is restricted in preview iframes
   window.__pfMemStore = window.__pfMemStore || {};
   let currentProfileId = ACTIVE_PROFILE_ID;
+  window.__currentProfileId = currentProfileId;
   let selectedIcon='👤';
   let editingId=null;
 
@@ -2409,8 +2427,12 @@ restoreFromIDBIfNeeded();
       if(typeof summarySelectedCategories!=='undefined'&&Array.isArray(summarySelectedCategories)){summarySelectedCategories.length=0;(snap.summarySelectedCategories||[]).forEach(x=>summarySelectedCategories.push(x));}
       if(typeof recentAiMessages!=='undefined'&&Array.isArray(recentAiMessages)){recentAiMessages.length=0;(snap.recentAiMessages||[]).forEach(x=>recentAiMessages.push(x));}
     }catch(err){console.error('Switch slot error:',err);}
+    if(typeof _syncDebounceTimer!=='undefined'&&_syncDebounceTimer){clearTimeout(_syncDebounceTimer);_syncDebounceTimer=null;}
     currentProfileId=pid;
+    window.__currentProfileId=pid;
+    syncDriveFileId=getCurrentDriveFileId(pid);
     try{localStorage.setItem(ACTIVE_PROFILE_KEY,pid);}catch(_){}
+    try{if(typeof updateSyncModalStatus==='function')updateSyncModalStatus();}catch(_){}
     syncTopBtn();
     try{if(typeof renderRecentAiCard==='function')renderRecentAiCard();}catch(_){}
     try{if(typeof render==='function')render();}catch(_){}
