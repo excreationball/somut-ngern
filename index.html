@@ -1273,7 +1273,7 @@ function loadPickerLibraries(){if(pickerLibrariesPromise)return pickerLibrariesP
 const DRIVE_OAUTH_CLIENT_ID='47835731539-jl9qs16h88ih2au7c2ucd743tg0afh8k.apps.googleusercontent.com',DRIVE_PICKER_API_KEY='AIzaSyDdFShHdDYxq5na9AvIuBdBnWy3fzEf-Kk',DRIVE_CLOUD_PROJECT_NUMBER='47835731539';let driveAccessToken='';
 
 
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218d',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218e',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
 initMetricControls();
 initMetricPreviews();initDateCalendar();initMovementGrouping();initSavingsCard();initNetIncomeCategoryPicker();
 initCategoryViewToggle();initCategoryMultiFilter();initSummaryCategoryPicker();
@@ -1297,7 +1297,7 @@ function getCurrentDriveFileId(pid){return syncDriveFileIdMap[pid||getLiveProfil
 function setCurrentDriveFileId(id,pid){syncDriveFileIdMap[pid||getLiveProfileId()]=id||'';syncDriveFileId=id||'';}
 const DELETED_IDS_KEY=KEY+'-deleted-ids-v1';
 const AUTO_SYNC_PREF_KEY=KEY+'-auto-sync-drive';
-let syncDriveFileId='',autoSyncDrive=safeGet(AUTO_SYNC_PREF_KEY,'1')==='1';
+let syncDriveFileId='',autoSyncDrive=false;
 let _syncInFlight=false,_syncDebounceTimer=null,_lastAutoSyncAt=0;
 
 function loadDeletedMap(){try{const o=JSON.parse(safeGet(getLiveDeletedIdsKey(),'{}'));return (o&&typeof o==='object')?o:{}}catch{return {}}}
@@ -1576,41 +1576,25 @@ async function smartSyncDrive(silent=false){
 }
 
 function scheduleAutoSync(){
-  if(!autoSyncDrive||!driveAccessToken)return;
-  clearTimeout(_syncDebounceTimer);
-  _syncDebounceTimer=setTimeout(()=>smartSyncDrive(true),1200);
+  /* Manual sync mode: only sync when user explicitly clicks a button in Sync modal */
+  return;
 }
 
-// Near-real-time auto-merge when returning to tab/window or every 45s while open
-document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible'&&autoSyncDrive&&driveAccessToken&&Date.now()-_lastAutoSyncAt>10000){
-    smartSyncDrive(true);
-  }
-});
-window.addEventListener('focus',()=>{
-  if(autoSyncDrive&&driveAccessToken&&Date.now()-_lastAutoSyncAt>15000){
-    smartSyncDrive(true);
-  }
-});
-setInterval(()=>{
-  if(document.visibilityState==='visible'&&autoSyncDrive&&driveAccessToken&&!_syncInFlight){
-    smartSyncDrive(true);
-  }
-},45000);
+/* Background auto-sync disabled: manual save/sync per user only */
 
 function initSyncFeature(){
   let modal=document.getElementById('syncOverlay'),syncBtn=document.getElementById('syncBtn'),closeBtn=document.getElementById('closeSyncBtn'),autoChk=document.getElementById('autoSyncDriveToggle');
   syncBtn.onclick=()=>{updateSyncModalStatus();modal.classList.add('show')};
   closeBtn.onclick=()=>modal.classList.remove('show');
   modal.onclick=e=>{if(e.target.id==='syncOverlay')modal.classList.remove('show')};
-  document.getElementById('syncConnectBtn').onclick=()=>ensureDriveAuth(()=>smartSyncDrive(false));
+  document.getElementById('syncConnectBtn').onclick=()=>ensureDriveAuth();
   const smartBtn=document.getElementById('syncSmartBtn');
   smartBtn.textContent='ซิงก์รวม 2 ทาง (แนะนำ)';
   smartBtn.onclick=()=>smartSyncDrive(false);
   document.getElementById('syncPushBtn').onclick=()=>pushToDrive(false);
   document.getElementById('syncPullBtn').onclick=()=>pullFromDrive(false);
   autoChk.checked=autoSyncDrive;
-  autoChk.onchange=()=>{autoSyncDrive=autoChk.checked;safeSet(AUTO_SYNC_PREF_KEY,autoSyncDrive?'1':'0');toast(autoSyncDrive?'เปิดซิงก์รวมอัตโนมัติ (แบบเรียลไทม์) แล้ว':'ปิดซิงก์ Drive อัตโนมัติแล้ว')};
+  autoChk.disabled=true;autoChk.checked=false;autoChk.parentElement&&(autoChk.parentElement.style.opacity='0.55',autoChk.parentElement.title='ปิดการซิงก์อัตโนมัติชั่วคราวเพื่อให้แต่ละ User แยกบันทึกเองอย่างปลอดภัย');
   document.getElementById('exportJsonBtn').onclick=()=>{let snap=buildSnapshotWithMeta(),url=URL.createObjectURL(new Blob([JSON.stringify(snap,null,2)],{type:'application/json;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=getSyncFileName().replace('.json','-backup.json');a.click();URL.revokeObjectURL(url);toast('ส่งออกไฟล์สำรอง .json แล้ว')};
   document.getElementById('importJsonBtn').onclick=()=>document.getElementById('syncFileInput').click();
   document.getElementById('syncFileInput').onchange=async e=>{
