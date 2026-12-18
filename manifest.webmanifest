@@ -1,17 +1,24 @@
 {
   "name": "สมุดเงิน — รายรับรายจ่าย",
   "short_name": "สมุดเงิน",
-  "description": "จัดการรายรับรายจ่ายให้เห็นภาพในที่เดียว",
-  "start_url": "./",
+  "description": "สมุดบันทึกรายรับ–รายจ่ายส่วนตัว พร้อมสรุปรายเดือนและโค้ช AI",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#121815",
   "theme_color": "#121815",
   "icons": [
     {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

@@ -1271,7 +1271,7 @@ function loadPickerLibraries(){if(pickerLibrariesPromise)return pickerLibrariesP
 const DRIVE_OAUTH_CLIENT_ID='47835731539-jl9qs16h88ih2au7c2ucd743tg0afh8k.apps.googleusercontent.com',DRIVE_PICKER_API_KEY='AIzaSyDdFShHdDYxq5na9AvIuBdBnWy3fzEf-Kk',DRIVE_CLOUD_PROJECT_NUMBER='47835731539';let driveAccessToken='';
 
 
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
 initMetricControls();
 initMetricPreviews();initDateCalendar();initMovementGrouping();initSavingsCard();initNetIncomeCategoryPicker();
 initCategoryViewToggle();initCategoryMultiFilter();initSummaryCategoryPicker();
