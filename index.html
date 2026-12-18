@@ -1271,22 +1271,331 @@ function loadPickerLibraries(){if(pickerLibrariesPromise)return pickerLibrariesP
 const DRIVE_OAUTH_CLIENT_ID='47835731539-jl9qs16h88ih2au7c2ucd743tg0afh8k.apps.googleusercontent.com',DRIVE_PICKER_API_KEY='AIzaSyDdFShHdDYxq5na9AvIuBdBnWy3fzEf-Kk',DRIVE_CLOUD_PROJECT_NUMBER='47835731539';let driveAccessToken='';
 
 
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218b',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
 initMetricControls();
 initMetricPreviews();initDateCalendar();initMovementGrouping();initSavingsCard();initNetIncomeCategoryPicker();
 initCategoryViewToggle();initCategoryMultiFilter();initSummaryCategoryPicker();
 
-const SYNC_FILE_NAME='somut-ngern-sync.json',AUTO_SYNC_PREF_KEY=KEY+'-auto-sync-drive';
-let syncDriveFileId='',autoSyncDrive=safeGet(AUTO_SYNC_PREF_KEY,'0')==='1';
-function updateSyncModalStatus(msg){let box=document.getElementById('syncStatusBox');if(!box)return;let savedAt=safeGet(SAVE_META_KEY,''),t=formatSaveTime(savedAt),conn=driveAccessToken?'เชื่อมต่อ Google Drive แล้ว':'ยังไม่เชื่อมต่อ Google Drive';box.innerHTML=`<div>ในเครื่อง: <b>${data.length}</b> รายการ${t?' · บันทึกล่าสุด '+t:''}</div><div>สถานะคลาวด์: <b>${conn}</b>${msg?' · '+esc(msg):''}</div>`;let cBtn=document.getElementById('syncConnectBtn');if(cBtn)cBtn.textContent=driveAccessToken?'เชื่อมต่อ Google Drive แล้ว ✓':'เชื่อม Google Drive';let autoChk=document.getElementById('autoSyncDriveToggle');if(autoChk)autoChk.checked=autoSyncDrive}
-function applySnapshot(snap){if(!snap||!Array.isArray(snap.data))return false;data=snap.data;if(snap.categoryColors&&typeof snap.categoryColors==='object')categoryColors=snap.categoryColors;if(Array.isArray(snap.hiddenEntryNames))hiddenEntryNames=snap.hiddenEntryNames;if(Array.isArray(snap.categoryNames))categoryNames=snap.categoryNames;if(Array.isArray(snap.summarySelectedCategories))summarySelectedCategories=snap.summarySelectedCategories;if(Array.isArray(snap.netIncomeCategories))netIncomeCategories=snap.netIncomeCategories;if(snap.movementGrouping)movementGrouping=snap.movementGrouping;if(snap.categoryDisplayMode)categoryDisplayMode=snap.categoryDisplayMode;if(typeof snap.savingsPercent==='number')savingsPercent=Math.min(100,Math.max(0,snap.savingsPercent));if(snap.metricVisibility&&typeof snap.metricVisibility==='object'){metricVisibility={...metricDefaults,...snap.metricVisibility};applyMetricVisibility()}if(snap.appSettings&&typeof snap.appSettings==='object'){appSettings={...APP_SETTINGS_DEFAULTS,...snap.appSettings};safeSet(APP_SETTINGS_KEY,JSON.stringify(appSettings));applyAppSettings()}save(false);renderMonths();let slider=document.getElementById('savingsPercent'),label=document.getElementById('savingsPercentLabel');if(slider&&label){slider.value=String(savingsPercent);label.textContent=savingsPercent+'%'}return true}
-function ensureDriveAuth(onReady){if(location.protocol!=='https:'){alert('การซิงก์ Google Drive ต้องเปิดสมุดเงินผ่านเว็บไซต์ HTTPS');return}const startAuth=()=>{try{updateSyncModalStatus('กำลังขอสิทธิ์ Google Drive…');google.accounts.oauth2.initTokenClient({client_id:DRIVE_OAUTH_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file',callback:response=>{if(response.error){updateSyncModalStatus('เชื่อมต่อไม่สำเร็จ: '+response.error);toast('เชื่อม Google Drive ไม่สำเร็จ');return}driveAccessToken=response.access_token;updateSyncModalStatus('พร้อมซิงก์');if(onReady)onReady()}}).requestAccessToken({prompt:''})}catch(err){updateSyncModalStatus('เชื่อมต่อไม่สำเร็จ');alert('เชื่อม Google Drive ไม่สำเร็จ\n'+err.message)}};if(window.google?.accounts?.oauth2){startAuth()}else{updateSyncModalStatus('กำลังโหลดไลบรารี Google…');loadPickerLibraries().then(startAuth).catch(err=>{updateSyncModalStatus('โหลด Google ไม่สำเร็จ');toast(err.message||'โหลด Google ไม่สำเร็จ')})}}
-async function findSyncDriveFile(){let q=encodeURIComponent(`name='${SYNC_FILE_NAME}' and trashed=false`);let res=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5`,{headers:{Authorization:'Bearer '+driveAccessToken}});if(!res.ok)throw new Error('Google Drive ตอบกลับ '+res.status);let json=await res.json();return json.files&&json.files[0]?json.files[0]:null}
-async function pushToDrive(silent=false){if(!driveAccessToken){if(!silent)ensureDriveAuth(()=>pushToDrive(false));return false}try{if(!silent)updateSyncModalStatus('กำลังอัปโหลดขึ้น Drive…');let snap=buildSnapshot(),payload=JSON.stringify(snap),existing=syncDriveFileId?{id:syncDriveFileId}:await findSyncDriveFile();if(existing&&existing.id){syncDriveFileId=existing.id;let res=await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(syncDriveFileId)}?uploadType=media`,{method:'PATCH',headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'application/json; charset=utf-8'},body:payload});if(!res.ok)throw new Error('อัปเดตไฟล์ไม่สำเร็จ ('+res.status+')')}else{let boundary='somut_ngern_boundary_'+Date.now(),meta=JSON.stringify({name:SYNC_FILE_NAME,mimeType:'application/json'}),body=`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${payload}\r\n--${boundary}--`;let res=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'multipart/related; boundary='+boundary},body});if(!res.ok)throw new Error('สร้างไฟล์ไม่สำเร็จ ('+res.status+')');let created=await res.json();syncDriveFileId=created.id||''}safeSet(SAVE_META_KEY,snap.savedAt);let tm=formatSaveTime(snap.savedAt);updateSaveStatus(true,snap.savedAt,`ซิงก์ขึ้น Drive แล้ว ${data.length} รายการ${tm?' · '+tm:''}`);updateSyncModalStatus(`อัปโหลดแล้ว (${tm})`);playChime('sync');if(!silent)toast(`อัปโหลดขึ้น Google Drive แล้ว ${data.length} รายการ`);return true}catch(err){console.error(err);updateSyncModalStatus('อัปโหลดไม่สำเร็จ: '+err.message);if(!silent)toast('อัปโหลดขึ้น Drive ไม่สำเร็จ: '+err.message);return false}}
-async function pullFromDrive(skipConfirm=false){if(!driveAccessToken){ensureDriveAuth(()=>pullFromDrive(skipConfirm));return false}try{updateSyncModalStatus('กำลังค้นหาไฟล์ซิงก์บน Drive…');let file=await findSyncDriveFile();if(!file){updateSyncModalStatus('ยังไม่พบไฟล์ซิงก์บน Drive');toast('ยังไม่พบไฟล์ซิงก์บน Drive กด “อัปโหลดขึ้น Drive” เพื่อเริ่มใช้งาน');return false}syncDriveFileId=file.id;let res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,{headers:{Authorization:'Bearer '+driveAccessToken}});if(!res.ok)throw new Error('ดาวน์โหลดไฟล์ไม่สำเร็จ ('+res.status+')');let snap=await res.json();if(!snap||!Array.isArray(snap.data))throw new Error('รูปแบบไฟล์ซิงก์ไม่ถูกต้อง');let remoteTime=snap.savedAt||file.modifiedTime||'';if(!skipConfirm&&data.length>0&&!confirm(`แทนที่ข้อมูลในเครื่อง (${data.length} รายการ) ด้วยข้อมูลจาก Google Drive (${snap.data.length} รายการ · ${formatSaveTime(remoteTime)||'ล่าสุด'}) ใช่ไหม?`))return false;applySnapshot(snap);safeSet(SAVE_META_KEY,remoteTime||new Date().toISOString());updateSaveStatus(true,remoteTime,`ดึงจาก Drive แล้ว ${data.length} รายการ`);updateSyncModalStatus(`ดึงข้อมูลล่าสุดแล้ว ${data.length} รายการ`);toast(`ดึงข้อมูลจาก Google Drive แล้ว ${data.length} รายการ`);return true}catch(err){console.error(err);updateSyncModalStatus('ดึงข้อมูลไม่สำเร็จ: '+err.message);toast('ดึงข้อมูลจาก Drive ไม่สำเร็จ: '+err.message);return false}}
-async function smartSyncDrive(){if(!driveAccessToken){ensureDriveAuth(smartSyncDrive);return}try{updateSyncModalStatus('กำลังเปรียบเทียบข้อมูล…');let file=await findSyncDriveFile();if(!file){await pushToDrive(false);return}syncDriveFileId=file.id;let res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,{headers:{Authorization:'Bearer '+driveAccessToken}});if(!res.ok)throw new Error('อ่านไฟล์บน Drive ไม่สำเร็จ ('+res.status+')');let snap=await res.json(),localTs=Date.parse(safeGet(SAVE_META_KEY,''))||0,remoteTs=Date.parse(snap.savedAt||file.modifiedTime||'')||0;if(remoteTs>localTs+1000||(data.length===0&&Array.isArray(snap.data)&&snap.data.length>0)){if(data.length>0&&!confirm(`พบข้อมูลบน Google Drive ใหม่กว่าในเครื่อง (${snap.data.length} รายการ) ดึงมาทับเลยไหม?`))return;applySnapshot(snap);safeSet(SAVE_META_KEY,snap.savedAt||file.modifiedTime||new Date().toISOString());updateSaveStatus(true,snap.savedAt,`ซิงก์ล่าสุดจาก Drive แล้ว ${data.length} รายการ`);updateSyncModalStatus(`ดึงเวอร์ชันใหม่กว่าจาก Drive แล้ว`);toast(`ซิงก์จาก Google Drive แล้ว ${data.length} รายการ`)}else{await pushToDrive(false)}}catch(err){console.error(err);updateSyncModalStatus('ซิงก์ไม่สำเร็จ: '+err.message);toast('ซิงก์ไม่สำเร็จ: '+err.message)}}
-function initSyncFeature(){let modal=document.getElementById('syncOverlay'),syncBtn=document.getElementById('syncBtn'),closeBtn=document.getElementById('closeSyncBtn'),autoChk=document.getElementById('autoSyncDriveToggle');syncBtn.onclick=()=>{updateSyncModalStatus();modal.classList.add('show')};closeBtn.onclick=()=>modal.classList.remove('show');modal.onclick=e=>{if(e.target.id==='syncOverlay')modal.classList.remove('show')};document.getElementById('syncConnectBtn').onclick=()=>ensureDriveAuth();document.getElementById('syncSmartBtn').onclick=()=>smartSyncDrive();document.getElementById('syncPushBtn').onclick=()=>pushToDrive(false);document.getElementById('syncPullBtn').onclick=()=>pullFromDrive(false);autoChk.checked=autoSyncDrive;autoChk.onchange=()=>{autoSyncDrive=autoChk.checked;safeSet(AUTO_SYNC_PREF_KEY,autoSyncDrive?'1':'0');toast(autoSyncDrive?'เปิดซิงก์ Drive อัตโนมัติเมื่อกดบันทึก':'ปิดซิงก์ Drive อัตโนมัติแล้ว')};document.getElementById('exportJsonBtn').onclick=()=>{let snap=buildSnapshot(),url=URL.createObjectURL(new Blob([JSON.stringify(snap,null,2)],{type:'application/json;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='somut-ngern-backup.json';a.click();URL.revokeObjectURL(url);toast('ส่งออกไฟล์สำรอง .json แล้ว')};document.getElementById('importJsonBtn').onclick=()=>document.getElementById('syncFileInput').click();document.getElementById('syncFileInput').onchange=async e=>{let file=e.target.files?.[0];if(!file)return;try{let snap=JSON.parse(await file.text());if(!snap||!Array.isArray(snap.data))throw new Error('ไฟล์ .json ไม่ถูกต้อง');if(data.length>0&&!confirm(`แทนที่ข้อมูลในเครื่อง (${data.length} รายการ) ด้วยไฟล์สำรอง (${snap.data.length} รายการ) ใช่ไหม?`))return;applySnapshot(snap);updateSyncModalStatus(`นำเข้าไฟล์สำรองแล้ว ${data.length} รายการ`);toast(`นำเข้าข้อมูลจากไฟล์สำรองแล้ว ${data.length} รายการ`)}catch(err){toast('อ่านไฟล์สำรองไม่สำเร็จ: '+err.message)}finally{e.target.value=''}}}
-document.querySelector('#saveAllBtn').onclick=()=>{if(save(true)){playChime('ok');if(autoSyncDrive&&driveAccessToken)pushToDrive(true)}};
+function getSyncFileName(){
+  const pid=(typeof ACTIVE_PROFILE_ID!=='undefined'&&ACTIVE_PROFILE_ID)?ACTIVE_PROFILE_ID:'default';
+  return pid==='default'?'somut-ngern-sync.json':('somut-ngern-sync-'+pid+'.json');
+}
+const DELETED_IDS_KEY=KEY+'-deleted-ids-v1';
+const AUTO_SYNC_PREF_KEY=KEY+'-auto-sync-drive';
+let syncDriveFileId='',autoSyncDrive=safeGet(AUTO_SYNC_PREF_KEY,'1')==='1';
+let _syncInFlight=false,_syncDebounceTimer=null,_lastAutoSyncAt=0;
+
+function loadDeletedMap(){try{const o=JSON.parse(safeGet(DELETED_IDS_KEY,'{}'));return (o&&typeof o==='object')?o:{}}catch{return {}}}
+function saveDeletedMap(m){try{const keys=Object.keys(m);if(keys.length>1500){keys.sort((a,b)=>(Date.parse(m[a])||0)-(Date.parse(m[b])||0)).slice(0,keys.length-1500).forEach(k=>delete m[k])}safeSet(DELETED_IDS_KEY,JSON.stringify(m))}catch{}}
+function recordDeletedId(id){if(!id)return;const m=loadDeletedMap();m[String(id)]=new Date().toISOString();saveDeletedMap(m)}
+function itemKey(x){if(x&&x.id)return 'id:'+String(x.id);return `fp:${x?.date||''}|${x?.type||''}|${x?.amount||0}|${(x?.name||'').trim()}|${(x?.category||'').trim()}|${(x?.channel||'').trim()}`}
+function itemTime(x){const t=Date.parse(x?.updatedAt||x?.modifiedAt||x?.createdAt||'');return Number.isFinite(t)?t:0}
+
+function mergeSnapshots(localSnap,remoteSnap){
+  const mergedDel={...(remoteSnap?.deletedIds||{}),...(localSnap?.deletedIds||{})};
+  const byKey=new Map();
+  const ingest=(arr)=>{
+    if(!Array.isArray(arr))return;
+    for(const raw of arr){
+      if(!raw||typeof raw!=='object')continue;
+      const k=itemKey(raw);
+      const delTs=raw.id?(Date.parse(mergedDel[String(raw.id)]||'')||0):0;
+      const curTs=itemTime(raw);
+      if(delTs && delTs>=curTs)continue;
+      if(!byKey.has(k)){
+        byKey.set(k,{...raw});
+      }else{
+        const prev=byKey.get(k);
+        if(itemTime(raw)>itemTime(prev))byKey.set(k,{...raw});
+      }
+    }
+  };
+  ingest(remoteSnap?.data);
+  ingest(localSnap?.data);
+  const mergedData=Array.from(byKey.values()).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const catSet=new Set([...(Array.isArray(localSnap?.categoryNames)?localSnap.categoryNames:[]),...(Array.isArray(remoteSnap?.categoryNames)?remoteSnap.categoryNames:[])]);
+  const mergedColors={...(remoteSnap?.categoryColors||{}),...(localSnap?.categoryColors||{})};
+  const mergedHidden=Array.from(new Set([...(Array.isArray(localSnap?.hiddenEntryNames)?localSnap.hiddenEntryNames:[]),...(Array.isArray(remoteSnap?.hiddenEntryNames)?remoteSnap.hiddenEntryNames:[])]));
+  const localTs=Date.parse(localSnap?.savedAt||'')||0;
+  const remoteTs=Date.parse(remoteSnap?.savedAt||'')||0;
+  const useRemoteMeta=remoteTs>localTs;
+  return {
+    data:mergedData,
+    categoryColors:mergedColors,
+    hiddenEntryNames:mergedHidden,
+    categoryNames:Array.from(catSet),
+    summarySelectedCategories:useRemoteMeta?(remoteSnap?.summarySelectedCategories||localSnap?.summarySelectedCategories||[]):(localSnap?.summarySelectedCategories||remoteSnap?.summarySelectedCategories||[]),
+    netIncomeCategories:useRemoteMeta?(remoteSnap?.netIncomeCategories||localSnap?.netIncomeCategories||['รายได้','ทริปรวม','เดินทาง']):(localSnap?.netIncomeCategories||remoteSnap?.netIncomeCategories||['รายได้','ทริปรวม','เดินทาง']),
+    movementGrouping:useRemoteMeta?(remoteSnap?.movementGrouping||localSnap?.movementGrouping||'day'):(localSnap?.movementGrouping||remoteSnap?.movementGrouping||'day'),
+    categoryDisplayMode:useRemoteMeta?(remoteSnap?.categoryDisplayMode||localSnap?.categoryDisplayMode||'old'):(localSnap?.categoryDisplayMode||remoteSnap?.categoryDisplayMode||'old'),
+    savingsPercent:typeof (useRemoteMeta?remoteSnap?.savingsPercent:localSnap?.savingsPercent)==='number'?(useRemoteMeta?remoteSnap.savingsPercent:localSnap.savingsPercent):(localSnap?.savingsPercent??remoteSnap?.savingsPercent??10),
+    metricVisibility:{...(remoteSnap?.metricVisibility||{}),...(localSnap?.metricVisibility||{})},
+    appSettings:useRemoteMeta?(remoteSnap?.appSettings||localSnap?.appSettings):(localSnap?.appSettings||remoteSnap?.appSettings),
+    deletedIds:mergedDel,
+    savedAt:new Date().toISOString()
+  };
+}
+
+function buildSnapshotWithMeta(){
+  const snap=buildSnapshot();
+  snap.deletedIds=loadDeletedMap();
+  snap.savedAt=new Date().toISOString();
+  snap.profileId=(typeof ACTIVE_PROFILE_ID!=='undefined'?ACTIVE_PROFILE_ID:'default');
+  return snap;
+}
+
+function updateSyncModalStatus(msg){
+  let box=document.getElementById('syncStatusBox');if(!box)return;
+  let savedAt=safeGet(SAVE_META_KEY,''),t=formatSaveTime(savedAt),conn=driveAccessToken?'เชื่อมต่อ Google Drive แล้ว':'ยังไม่เชื่อมต่อ Google Drive';
+  let fName=getSyncFileName();
+  box.innerHTML=`<div>ในเครื่อง: <b>${data.length}</b> รายการ${t?' · บันทึกล่าสุด '+t:''}</div><div>ไฟล์ซิงก์: <code>${esc(fName)}</code></div><div>สถานะคลาวด์: <b>${conn}</b>${msg?' · '+esc(msg):''}</div>`;
+  let cBtn=document.getElementById('syncConnectBtn');if(cBtn)cBtn.textContent=driveAccessToken?'เชื่อมต่อ Google Drive แล้ว ✓':'เชื่อม Google Drive';
+  let autoChk=document.getElementById('autoSyncDriveToggle');if(autoChk)autoChk.checked=autoSyncDrive;
+}
+
+function applySnapshot(snap){
+  if(!snap||!Array.isArray(snap.data))return false;
+  data=snap.data;
+  if(snap.deletedIds&&typeof snap.deletedIds==='object')saveDeletedMap(snap.deletedIds);
+  if(snap.categoryColors&&typeof snap.categoryColors==='object')categoryColors=snap.categoryColors;
+  if(Array.isArray(snap.hiddenEntryNames))hiddenEntryNames=snap.hiddenEntryNames;
+  if(Array.isArray(snap.categoryNames))categoryNames=snap.categoryNames;
+  if(Array.isArray(snap.summarySelectedCategories))summarySelectedCategories=snap.summarySelectedCategories;
+  if(Array.isArray(snap.netIncomeCategories))netIncomeCategories=snap.netIncomeCategories;
+  if(snap.movementGrouping)movementGrouping=snap.movementGrouping;
+  if(snap.categoryDisplayMode)categoryDisplayMode=snap.categoryDisplayMode;
+  if(typeof snap.savingsPercent==='number')savingsPercent=Math.min(100,Math.max(0,snap.savingsPercent));
+  if(snap.metricVisibility&&typeof snap.metricVisibility==='object'){metricVisibility={...metricDefaults,...snap.metricVisibility};applyMetricVisibility()}
+  if(snap.appSettings&&typeof snap.appSettings==='object'){appSettings={...APP_SETTINGS_DEFAULTS,...snap.appSettings};safeSet(APP_SETTINGS_KEY,JSON.stringify(appSettings));applyAppSettings()}
+  save(false);
+  renderMonths();
+  let slider=document.getElementById('savingsPercent'),label=document.getElementById('savingsPercentLabel');
+  if(slider&&label){slider.value=String(savingsPercent);label.textContent=savingsPercent+'%'}
+  return true;
+}
+
+function ensureDriveAuth(onReady){
+  if(location.protocol!=='https:'){alert('การซิงก์ Google Drive ต้องเปิดสมุดเงินผ่านเว็บไซต์ HTTPS');return}
+  const startAuth=()=>{
+    try{
+      updateSyncModalStatus('กำลังขอสิทธิ์ Google Drive…');
+      google.accounts.oauth2.initTokenClient({
+        client_id:DRIVE_OAUTH_CLIENT_ID,
+        scope:'https://www.googleapis.com/auth/drive.file',
+        callback:response=>{
+          if(response.error){updateSyncModalStatus('เชื่อมต่อไม่สำเร็จ: '+response.error);toast('เชื่อม Google Drive ไม่สำเร็จ');return}
+          driveAccessToken=response.access_token;
+          updateSyncModalStatus('พร้อมซิงก์อัจฉริยะ (รวมข้อมูล 2 ทางอัตโนมัติ)');
+          if(onReady)onReady();
+        }
+      }).requestAccessToken({prompt:''});
+    }catch(err){updateSyncModalStatus('เชื่อมต่อไม่สำเร็จ');alert('เชื่อม Google Drive ไม่สำเร็จ\n'+err.message)}
+  };
+  if(window.google?.accounts?.oauth2){startAuth()}
+  else{updateSyncModalStatus('กำลังโหลดไลบรารี Google…');loadPickerLibraries().then(startAuth).catch(err=>{updateSyncModalStatus('โหลด Google ไม่สำเร็จ');toast(err.message||'โหลด Google ไม่สำเร็จ')})}
+}
+
+async function findSyncDriveFile(){
+  const fName=getSyncFileName();
+  let q=encodeURIComponent(`name='${fName}' and trashed=false`);
+  let res=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5`,{headers:{Authorization:'Bearer '+driveAccessToken}});
+  if(!res.ok)throw new Error('Google Drive ตอบกลับ '+res.status);
+  let json=await res.json();
+  return json.files&&json.files[0]?json.files[0]:null;
+}
+
+async function uploadSnapshotRaw(snap,existingId){
+  const fName=getSyncFileName();
+  const payload=JSON.stringify(snap);
+  if(existingId){
+    let res=await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingId)}?uploadType=media`,{method:'PATCH',headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'application/json; charset=utf-8'},body:payload});
+    if(!res.ok)throw new Error('อัปเดตไฟล์ไม่สำเร็จ ('+res.status+')');
+    return existingId;
+  }
+  let boundary='somut_ngern_boundary_'+Date.now(),meta=JSON.stringify({name:fName,mimeType:'application/json'});
+  let body=`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${payload}\r\n--${boundary}--`;
+  let res=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'multipart/related; boundary='+boundary},body});
+  if(!res.ok)throw new Error('สร้างไฟล์ไม่สำเร็จ ('+res.status+')');
+  let created=await res.json();
+  return created.id||'';
+}
+
+async function pushToDrive(silent=false){
+  if(!driveAccessToken){if(!silent)ensureDriveAuth(()=>pushToDrive(false));return false}
+  if(_syncInFlight)return false;
+  _syncInFlight=true;
+  try{
+    if(!silent)updateSyncModalStatus('กำลังตรวจสอบข้อมูลบน Drive ก่อนบันทึก…');
+    const file=await findSyncDriveFile();
+    // SAFETY LOCK: Never overwrite non-empty Drive file with empty local array!
+    if(file&&data.length===0){
+      let res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,{headers:{Authorization:'Bearer '+driveAccessToken}});
+      if(res.ok){
+        let remote=await res.json();
+        if(remote&&Array.isArray(remote.data)&&remote.data.length>0){
+          syncDriveFileId=file.id;
+          applySnapshot(remote);
+          safeSet(SAVE_META_KEY,remote.savedAt||file.modifiedTime||new Date().toISOString());
+          updateSyncModalStatus(`ป้องกันทับข้อมูลว่าง: ดึง ${remote.data.length} รายการจาก Drive แทน`);
+          if(!silent)toast(`ป้องกันข้อมูลหาย: ดึง ${remote.data.length} รายการจาก Drive มาให้แล้ว`);
+          return true;
+        }
+      }
+    }
+    const snap=buildSnapshotWithMeta();
+    syncDriveFileId=await uploadSnapshotRaw(snap,file?file.id:syncDriveFileId);
+    safeSet(SAVE_META_KEY,snap.savedAt);
+    const tm=formatSaveTime(snap.savedAt);
+    updateSaveStatus(true,snap.savedAt,`ซิงก์ขึ้น Drive แล้ว ${data.length} รายการ${tm?' · '+tm:''}`);
+    updateSyncModalStatus(`อัปโหลดแล้ว (${data.length} รายการ · ${tm})`);
+    playChime('sync');
+    if(!silent)toast(`อัปโหลดขึ้น Google Drive แล้ว ${data.length} รายการ`);
+    return true;
+  }catch(err){
+    console.error(err);
+    updateSyncModalStatus('อัปโหลดไม่สำเร็จ: '+err.message);
+    if(!silent)toast('อัปโหลดขึ้น Drive ไม่สำเร็จ: '+err.message);
+    return false;
+  }finally{_syncInFlight=false;}
+}
+
+async function pullFromDrive(skipConfirm=false){
+  if(!driveAccessToken){ensureDriveAuth(()=>pullFromDrive(skipConfirm));return false}
+  if(_syncInFlight)return false;
+  _syncInFlight=true;
+  try{
+    updateSyncModalStatus('กำลังค้นหาไฟล์ซิงก์บน Drive…');
+    let file=await findSyncDriveFile();
+    if(!file){updateSyncModalStatus('ยังไม่พบไฟล์ซิงก์บน Drive');toast('ยังไม่พบไฟล์ซิงก์บน Drive');return false}
+    syncDriveFileId=file.id;
+    let res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,{headers:{Authorization:'Bearer '+driveAccessToken}});
+    if(!res.ok)throw new Error('ดาวน์โหลดไฟล์ไม่สำเร็จ ('+res.status+')');
+    let snap=await res.json();
+    if(!snap||!Array.isArray(snap.data))throw new Error('รูปแบบไฟล์ซิงก์ไม่ถูกต้อง');
+    let remoteTime=snap.savedAt||file.modifiedTime||'';
+    if(!skipConfirm&&data.length>0){
+      const ok=(typeof askConfirm==='function')
+        ? await askConfirm('แทนที่ข้อมูลในเครื่อง?',`ในเครื่องมี ${data.length} รายการ · บน Drive มี ${snap.data.length} รายการ (${formatSaveTime(remoteTime)||'ล่าสุด'}) — ถ้าไม่อยากให้ข้อมูลหาย แนะนำกด “ซิงก์รวม 2 ทาง” แทน`,'แทนที่')
+        : confirm(`แทนที่ข้อมูลในเครื่อง (${data.length} รายการ) ด้วย Drive (${snap.data.length} รายการ)?`);
+      if(!ok)return false;
+    }
+    applySnapshot(snap);
+    safeSet(SAVE_META_KEY,remoteTime||new Date().toISOString());
+    updateSaveStatus(true,remoteTime,`ดึงจาก Drive แล้ว ${data.length} รายการ`);
+    updateSyncModalStatus(`ดึงข้อมูลล่าสุดแล้ว ${data.length} รายการ`);
+    toast(`ดึงข้อมูลจาก Google Drive แล้ว ${data.length} รายการ`);
+    return true;
+  }catch(err){
+    console.error(err);
+    updateSyncModalStatus('ดึงข้อมูลไม่สำเร็จ: '+err.message);
+    toast('ดึงข้อมูลจาก Drive ไม่สำเร็จ: '+err.message);
+    return false;
+  }finally{_syncInFlight=false;}
+}
+
+async function smartSyncDrive(silent=false){
+  if(!driveAccessToken){if(!silent)ensureDriveAuth(()=>smartSyncDrive(false));return false}
+  if(_syncInFlight)return false;
+  _syncInFlight=true;
+  _lastAutoSyncAt=Date.now();
+  try{
+    if(!silent)updateSyncModalStatus('กำลังรวมข้อมูล 2 ทางระหว่างเครื่องกับ Drive…');
+    const localSnap=buildSnapshotWithMeta();
+    const file=await findSyncDriveFile();
+    if(!file){
+      if(localSnap.data.length===0){
+        updateSyncModalStatus('ทั้งเครื่องและ Drive ยังไม่มีรายการ');
+        if(!silent)toast('ยังไม่มีข้อมูลให้ซิงก์');
+        return false;
+      }
+      syncDriveFileId=await uploadSnapshotRaw(localSnap,'');
+      safeSet(SAVE_META_KEY,localSnap.savedAt);
+      updateSyncModalStatus(`สร้างไฟล์ซิงก์ใหม่แล้ว (${localSnap.data.length} รายการ)`);
+      if(!silent)toast(`อัปโหลดขึ้น Drive ครั้งแรก ${localSnap.data.length} รายการแล้ว`);
+      return true;
+    }
+    syncDriveFileId=file.id;
+    let res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,{headers:{Authorization:'Bearer '+driveAccessToken}});
+    if(!res.ok)throw new Error('อ่านไฟล์บน Drive ไม่สำเร็จ ('+res.status+')');
+    let remoteSnap=await res.json();
+    const merged=mergeSnapshots(localSnap,remoteSnap);
+    const beforeLocal=localSnap.data.length, beforeRemote=(Array.isArray(remoteSnap?.data)?remoteSnap.data.length:0);
+    const afterCount=merged.data.length;
+    applySnapshot(merged);
+    await uploadSnapshotRaw(merged,file.id);
+    safeSet(SAVE_META_KEY,merged.savedAt);
+    const tm=formatSaveTime(merged.savedAt);
+    updateSaveStatus(true,merged.savedAt,`ซิงก์รวมล่าสุด ${afterCount} รายการ${tm?' · '+tm:''}`);
+    updateSyncModalStatus(`รวมข้อมูล 2 ทางสำเร็จ (${afterCount} รายการ · ${tm})`);
+    if(!silent){
+      playChime('sync');
+      toast(`ซิงก์รวมสำเร็จ! เครื่อง ${beforeLocal} + Drive ${beforeRemote} → รวม ${afterCount} รายการ (ไม่ซ้ำ)`);
+    }
+    return true;
+  }catch(err){
+    console.error(err);
+    updateSyncModalStatus('ซิงก์ไม่สำเร็จ: '+err.message);
+    if(!silent)toast('ซิงก์ไม่สำเร็จ: '+err.message);
+    return false;
+  }finally{_syncInFlight=false;}
+}
+
+function scheduleAutoSync(){
+  if(!autoSyncDrive||!driveAccessToken)return;
+  clearTimeout(_syncDebounceTimer);
+  _syncDebounceTimer=setTimeout(()=>smartSyncDrive(true),1200);
+}
+
+// Near-real-time auto-merge when returning to tab/window or every 45s while open
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&autoSyncDrive&&driveAccessToken&&Date.now()-_lastAutoSyncAt>10000){
+    smartSyncDrive(true);
+  }
+});
+window.addEventListener('focus',()=>{
+  if(autoSyncDrive&&driveAccessToken&&Date.now()-_lastAutoSyncAt>15000){
+    smartSyncDrive(true);
+  }
+});
+setInterval(()=>{
+  if(document.visibilityState==='visible'&&autoSyncDrive&&driveAccessToken&&!_syncInFlight){
+    smartSyncDrive(true);
+  }
+},45000);
+
+function initSyncFeature(){
+  let modal=document.getElementById('syncOverlay'),syncBtn=document.getElementById('syncBtn'),closeBtn=document.getElementById('closeSyncBtn'),autoChk=document.getElementById('autoSyncDriveToggle');
+  syncBtn.onclick=()=>{updateSyncModalStatus();modal.classList.add('show')};
+  closeBtn.onclick=()=>modal.classList.remove('show');
+  modal.onclick=e=>{if(e.target.id==='syncOverlay')modal.classList.remove('show')};
+  document.getElementById('syncConnectBtn').onclick=()=>ensureDriveAuth(()=>smartSyncDrive(false));
+  const smartBtn=document.getElementById('syncSmartBtn');
+  smartBtn.textContent='ซิงก์รวม 2 ทาง (แนะนำ)';
+  smartBtn.onclick=()=>smartSyncDrive(false);
+  document.getElementById('syncPushBtn').onclick=()=>pushToDrive(false);
+  document.getElementById('syncPullBtn').onclick=()=>pullFromDrive(false);
+  autoChk.checked=autoSyncDrive;
+  autoChk.onchange=()=>{autoSyncDrive=autoChk.checked;safeSet(AUTO_SYNC_PREF_KEY,autoSyncDrive?'1':'0');toast(autoSyncDrive?'เปิดซิงก์รวมอัตโนมัติ (แบบเรียลไทม์) แล้ว':'ปิดซิงก์ Drive อัตโนมัติแล้ว')};
+  document.getElementById('exportJsonBtn').onclick=()=>{let snap=buildSnapshotWithMeta(),url=URL.createObjectURL(new Blob([JSON.stringify(snap,null,2)],{type:'application/json;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=getSyncFileName().replace('.json','-backup.json');a.click();URL.revokeObjectURL(url);toast('ส่งออกไฟล์สำรอง .json แล้ว')};
+  document.getElementById('importJsonBtn').onclick=()=>document.getElementById('syncFileInput').click();
+  document.getElementById('syncFileInput').onchange=async e=>{
+    let file=e.target.files?.[0];if(!file)return;
+    try{
+      let snap=JSON.parse(await file.text());
+      if(!snap||!Array.isArray(snap.data))throw new Error('ไฟล์ .json ไม่ถูกต้อง');
+      if(data.length>0){
+        const ok=(typeof askConfirm==='function')
+          ? await askConfirm('นำเข้าไฟล์สำรอง?',`ในเครื่องมี ${data.length} รายการ · ในไฟล์มี ${snap.data.length} รายการ — กดยืนยันเพื่อนำเข้าแทนที่`,'นำเข้า')
+          : confirm(`แทนที่ข้อมูลในเครื่อง (${data.length} รายการ) ด้วยไฟล์สำรอง (${snap.data.length} รายการ)?`);
+        if(!ok)return;
+      }
+      applySnapshot(snap);
+      updateSyncModalStatus(`นำเข้าไฟล์สำรองแล้ว ${data.length} รายการ`);
+      toast(`นำเข้าข้อมูลจากไฟล์สำรองแล้ว ${data.length} รายการ`);
+    }catch(err){toast('อ่านไฟล์สำรองไม่สำเร็จ: '+err.message)}finally{e.target.value=''}
+  };
+}
+document.querySelector('#saveAllBtn').onclick=()=>{if(save(true)){playChime('ok');scheduleAutoSync()}};
 initSyncFeature();
 
 function getAiContext(){
