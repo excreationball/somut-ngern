@@ -1249,14 +1249,16 @@ function removeItem(id){
   if(!target){toast('ไม่พบรายการที่ต้องการลบ');return}
   let desc=`“${target.name}” (${target.type==='income'?'+':'−'}${money(target.amount)})`;
   customConfirm('ลบรายการนี้ใช่ไหม?',`${desc}\nเมื่อลบแล้วจะบันทึกการเปลี่ยนแปลงทันที`,'ลบรายการ',()=>{
+    if(typeof recordDeletedId==='function')recordDeletedId(id);
     data=data.filter(x=>String(x.id)!==String(id));
     save();
     renderMonths();
     playChime('ok');
+    if(typeof scheduleAutoSync==='function')scheduleAutoSync();
     toast('ลบรายการแล้ว');
   });
 }
-document.querySelector('#form').elements.type.onchange=syncEntryTypeColor;document.querySelector('#addBtn').onclick=()=>showForm();document.querySelector('#deleteNameBtn').onclick=()=>{let f=document.querySelector('#form'),name=f.elements.nameChoice.value;if(!name||name==='__new__')return;if(confirm('นำชื่อนี้ออกจากตัวเลือกหรือไม่? รายการเก่าจะยังอยู่ในประวัติ')){hiddenEntryNames=[...new Set([...hiddenEntryNames,name])];save();populateEntryChoices();f.elements.nameChoice.value='__new__';toggleEntryCustom('name');toast('นำชื่อออกจากตัวเลือกแล้ว')}};document.querySelector('#deleteCategoryBtn').onclick=()=>{let f=document.querySelector('#form'),name=f.elements.categoryChoice.value;deleteCategory(name,()=>{f.elements.categoryChoice.value='ไม่ระบุ';toggleEntryCustom('category')})};['name','category'].forEach(k=>document.querySelector('#form').elements[k+'Choice'].onchange=()=>toggleEntryCustom(k));document.querySelector('#cancelBtn').onclick=()=>document.querySelector('#overlay').classList.remove('show');document.querySelector('#overlay').onclick=e=>{if(e.target.id==='overlay')e.currentTarget.classList.remove('show')};document.querySelector('#form').onsubmit=e=>{e.preventDefault();let f=e.currentTarget,id=f.elements.id.value,name=f.elements.nameChoice.value==='__new__'?f.elements.nameCustom.value.trim():f.elements.nameChoice.value,category=f.elements.categoryChoice.value==='__new__'?f.elements.categoryCustom.value.trim():f.elements.categoryChoice.value;if(!name){f.elements.nameCustom.reportValidity();return}let item={id:id||crypto.randomUUID(),date:f.elements.date.value,type:f.elements.type.value,name,category:category||'ไม่ระบุ',amount:+f.elements.amount.value,channel:f.elements.channel.value.trim(),note:f.elements.note.value.trim()};if(id)data[data.findIndex(x=>x.id===id)]=item;else data.push(item);hiddenEntryNames=hiddenEntryNames.filter(x=>x!==name);if(category&&!categoryNames.includes(category))categoryNames.push(category);save();document.querySelector('#overlay').classList.remove('show');renderMonths();toast(id?'แก้ไขรายการแล้ว':'บันทึกรายการแล้ว')};let dateSelectControl=document.querySelector('#dateSelect'),dateRangeStart='',dateRangeEnd='',calendarCursor=new Date();
+document.querySelector('#form').elements.type.onchange=syncEntryTypeColor;document.querySelector('#addBtn').onclick=()=>showForm();document.querySelector('#deleteNameBtn').onclick=()=>{let f=document.querySelector('#form'),name=f.elements.nameChoice.value;if(!name||name==='__new__')return;if(confirm('นำชื่อนี้ออกจากตัวเลือกหรือไม่? รายการเก่าจะยังอยู่ในประวัติ')){hiddenEntryNames=[...new Set([...hiddenEntryNames,name])];save();populateEntryChoices();f.elements.nameChoice.value='__new__';toggleEntryCustom('name');toast('นำชื่อออกจากตัวเลือกแล้ว')}};document.querySelector('#deleteCategoryBtn').onclick=()=>{let f=document.querySelector('#form'),name=f.elements.categoryChoice.value;deleteCategory(name,()=>{f.elements.categoryChoice.value='ไม่ระบุ';toggleEntryCustom('category')})};['name','category'].forEach(k=>document.querySelector('#form').elements[k+'Choice'].onchange=()=>toggleEntryCustom(k));document.querySelector('#cancelBtn').onclick=()=>document.querySelector('#overlay').classList.remove('show');document.querySelector('#overlay').onclick=e=>{if(e.target.id==='overlay')e.currentTarget.classList.remove('show')};document.querySelector('#form').onsubmit=e=>{e.preventDefault();let f=e.currentTarget,id=f.elements.id.value,name=f.elements.nameChoice.value==='__new__'?f.elements.nameCustom.value.trim():f.elements.nameChoice.value,category=f.elements.categoryChoice.value==='__new__'?f.elements.categoryCustom.value.trim():f.elements.categoryChoice.value;if(!name){f.elements.nameCustom.reportValidity();return}let item={id:id||crypto.randomUUID(),date:f.elements.date.value,type:f.elements.type.value,name,category:category||'ไม่ระบุ',amount:+f.elements.amount.value,channel:f.elements.channel.value.trim(),note:f.elements.note.value.trim()};item.updatedAt=new Date().toISOString();if(id)data[data.findIndex(x=>x.id===id)]=item;else data.push(item);hiddenEntryNames=hiddenEntryNames.filter(x=>x!==name);if(category&&!categoryNames.includes(category))categoryNames.push(category);save();if(typeof scheduleAutoSync==='function')scheduleAutoSync();document.querySelector('#overlay').classList.remove('show');renderMonths();toast(id?'แก้ไขรายการแล้ว':'บันทึกรายการแล้ว')};let dateSelectControl=document.querySelector('#dateSelect'),dateRangeStart='',dateRangeEnd='',calendarCursor=new Date();
 function localDateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function connectMonthToCalendar(date){let select=document.querySelector('#monthSelect'),value=date.slice(0,7);if(!Array.from(select.options).some(option=>option.value===value)){let [year,month]=value.split('-').map(Number),option=document.createElement('option');option.value=value;option.textContent=months[month-1]+' '+displayYear(year);select.add(option)}select.value=value}function syncDatePickerLabel(){let label=document.querySelector('#datePickerLabel');label.textContent=dateRangeStart?(dateRangeStart===dateRangeEnd?fmtDate(dateRangeStart):fmtDate(dateRangeStart)+'–'+fmtDate(dateRangeEnd)):'วันที่';document.querySelector('#clearDateBtn').hidden=!dateRangeStart}
 function renderDateCalendar(){let panel=document.querySelector('#dateCalendar'),year=calendarCursor.getFullYear(),month=calendarCursor.getMonth(),first=new Date(year,month,1),startDay=first.getDay(),days=new Date(year,month+1,0).getDate(),monthLabel=months[month]+' '+displayYear(year),dataDates=new Set(data.map(x=>x.date)),today=localDateKey(new Date()),cells='';for(let i=0;i<startDay;i++)cells+='<span class="date-calendar-blank"></span>';for(let day=1;day<=days;day++){let date=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),hasData=dataDates.has(date);cells+='<button type="button" class="calendar-day'+(hasData?' has-data':'')+(date===today?' today':'')+'" data-calendar-date="'+date+'" aria-label="'+day+(hasData?' มีรายการ':'')+'">'+day+'</button>'}panel.innerHTML='<div class="calendar-head"><button type="button" data-calendar-step="-1" aria-label="เดือนก่อนหน้า">‹</button><strong>'+monthLabel+'</strong><button type="button" data-calendar-step="1" aria-label="เดือนถัดไป">›</button></div><div class="calendar-weekdays"><span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span></div><div class="calendar-days">'+cells+'</div><div class="calendar-hint">วันที่มีจุดสีมีรายการ · กดค้างแล้วลากเพื่อเลือกช่วงวัน</div>';paintDateCalendarSelection()}
@@ -1271,7 +1273,7 @@ function loadPickerLibraries(){if(pickerLibrariesPromise)return pickerLibrariesP
 const DRIVE_OAUTH_CLIENT_ID='47835731539-jl9qs16h88ih2au7c2ucd743tg0afh8k.apps.googleusercontent.com',DRIVE_PICKER_API_KEY='AIzaSyDdFShHdDYxq5na9AvIuBdBnWy3fzEf-Kk',DRIVE_CLOUD_PROJECT_NUMBER='47835731539';let driveAccessToken='';
 
 
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218b',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js?v=20261218c',{updateViaCache:'none'}).then(r=>r&&r.update&&r.update()).catch(()=>{});
 initMetricControls();
 initMetricPreviews();initDateCalendar();initMovementGrouping();initSavingsCard();initNetIncomeCategoryPicker();
 initCategoryViewToggle();initCategoryMultiFilter();initSummaryCategoryPicker();
@@ -1301,7 +1303,7 @@ function mergeSnapshots(localSnap,remoteSnap){
       const k=itemKey(raw);
       const delTs=raw.id?(Date.parse(mergedDel[String(raw.id)]||'')||0):0;
       const curTs=itemTime(raw);
-      if(delTs && delTs>=curTs)continue;
+      if(delTs && (!curTs || delTs>=curTs))continue;
       if(!byKey.has(k)){
         byKey.set(k,{...raw});
       }else{
@@ -1330,7 +1332,13 @@ function mergeSnapshots(localSnap,remoteSnap){
     categoryDisplayMode:useRemoteMeta?(remoteSnap?.categoryDisplayMode||localSnap?.categoryDisplayMode||'old'):(localSnap?.categoryDisplayMode||remoteSnap?.categoryDisplayMode||'old'),
     savingsPercent:typeof (useRemoteMeta?remoteSnap?.savingsPercent:localSnap?.savingsPercent)==='number'?(useRemoteMeta?remoteSnap.savingsPercent:localSnap.savingsPercent):(localSnap?.savingsPercent??remoteSnap?.savingsPercent??10),
     metricVisibility:{...(remoteSnap?.metricVisibility||{}),...(localSnap?.metricVisibility||{})},
-    appSettings:useRemoteMeta?(remoteSnap?.appSettings||localSnap?.appSettings):(localSnap?.appSettings||remoteSnap?.appSettings),
+    appSettings:(()=>{
+      const lS=localSnap?.appSettings,rS=remoteSnap?.appSettings;
+      if(!lS)return rS;if(!rS)return lS;
+      const lT=Date.parse(lS.updatedAt||'')||localTs;
+      const rT=Date.parse(rS.updatedAt||'')||remoteTs;
+      return rT>lT?{...lS,...rS}:{...rS,...lS};
+    })(),
     deletedIds:mergedDel,
     savedAt:new Date().toISOString()
   };
@@ -1433,6 +1441,16 @@ async function pushToDrive(silent=false){
       if(res.ok){
         let remote=await res.json();
         if(remote&&Array.isArray(remote.data)&&remote.data.length>0){
+          const delMap=loadDeletedMap();
+          if(Object.keys(delMap).length>0){
+            const merged=mergeSnapshots(buildSnapshotWithMeta(),remote);
+            syncDriveFileId=await uploadSnapshotRaw(merged,file.id);
+            applySnapshot(merged);
+            safeSet(SAVE_META_KEY,merged.savedAt);
+            updateSyncModalStatus(`ซิงก์รายการลบแล้ว (เหลือ ${merged.data.length} รายการ)`);
+            if(!silent)toast(`อัปเดตการลบขึ้น Google Drive แล้ว (เหลือ ${merged.data.length} รายการ)`);
+            return true;
+          }
           syncDriveFileId=file.id;
           applySnapshot(remote);
           safeSet(SAVE_META_KEY,remote.savedAt||file.modifiedTime||new Date().toISOString());
@@ -1921,7 +1939,7 @@ const ACCENT_PRESETS={
 const APP_SETTINGS_DEFAULTS={appName:'สมุดเงิน',appSubtitle:'จัดการรายรับรายจ่ายให้เห็นภาพในที่เดียว',theme:'dark',uiStyle:'compact',accentKey:'emerald',customAccent:'#72d2a1',glowEnabled:false,fontSize:'normal',fontFamily:'plex',mascotKey:'orb',mascotSize:72,mascotPos:'right',aiTone:'friendly',monthlyBudget:0,soundEnabled:false,soundStyle:'chime',yearFormat:'BE'};
 let appSettings=loadAppSettings();
 function loadAppSettings(){try{return {...APP_SETTINGS_DEFAULTS,...JSON.parse(safeGet(APP_SETTINGS_KEY,'{}'))}}catch{return {...APP_SETTINGS_DEFAULTS}}}
-function saveAppSettings(){safeSet(APP_SETTINGS_KEY,JSON.stringify(appSettings));applyAppSettings()}
+function saveAppSettings(){appSettings.updatedAt=new Date().toISOString();safeSet(APP_SETTINGS_KEY,JSON.stringify(appSettings));applyAppSettings();if(typeof scheduleAutoSync==='function')scheduleAutoSync()}
 function resolveTheme(mode){if(mode==='system')return (window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';return mode==='light'?'light':'dark'}
 function applyAppSettings(){
   let root=document.documentElement;
